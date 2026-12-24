@@ -63,7 +63,9 @@ Words already in the name or subtitle don't need repeating. Commas, no spaces.
 **Marketing URL**: https://xander-doom.github.io/doom-timer/ (optional)
 **Privacy Policy URL**: https://xander-doom.github.io/doom-timer/privacy.html
 
-**Screenshots**: upload `screenshots/1_free.png` … `7_island.png`, in order, to the **6.9" iPhone Display** slot. They're slices of one banner, so keep the order or the green line breaks. Apple scales them down for smaller phones. No iPad screenshots are needed because the app is iPhone-only.
+**Screenshots**: each set is slices of one banner, so upload in order or the red line breaks.
+- **iPhone 6.9" Display**: `screenshots/1_free.png` … `7_island.png` (1320 × 2868). Apple scales them down for smaller phones. If App Store Connect asks for the 6.3" slot specifically, use `screenshots/6.3in/` (1206 × 2622).
+- **iPad 13" Display**: `screenshots/ipad13/1_free.png` … `7_bigscreen.png` (2064 × 2752). Apple scales them for smaller iPads. Rebuild with `store/tools/banner_ipad.py`.
 
 ## App Privacy
 
