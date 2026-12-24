@@ -21,6 +21,7 @@ struct DoomTimerApp: App {
         let engine = TimerEngine()
         engine.logContext = container.mainContext
         _engine = State(initialValue: engine)
+        TimerControl.handler = { [weak engine] action in engine?.handle(action) }
         LiveActivityController.endStaleActivities()
     }
 

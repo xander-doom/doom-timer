@@ -38,6 +38,7 @@ final class TimerEngine {
     @ObservationIgnored private var startedAt = Date()
     @ObservationIgnored private var pausedSince: Date?
     @ObservationIgnored private var pausedTotal: TimeInterval = 0
+    @ObservationIgnored private var activityPauseTimeout: DispatchWorkItem?
 
     @ObservationIgnored private var clock = TimerClock(durations: [])
     @ObservationIgnored private var tracker = ElapsedTracker()
@@ -100,8 +101,40 @@ final class TimerEngine {
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
-    /// Get audio and the ticker back after a pause. Resume and skip only happen in the foreground.
+    /// A pause from the Live Activity's button. Unlike an in-app pause, the activity stays up (showing "Paused" and a
+    /// Resume button), and audio stays on so the app can resume instantly without coming to the foreground.
+    /// If it's still paused after 10 minutes, it falls back to a normal pause: the activity goes and audio is released.
+    func pauseFromActivity() {
+        guard isActive, !isPaused, !isFinished else { return }
+        let now = Date()
+        tracker.pause(at: now)
+        pausedSince = now
+        isPaused = true
+        ticker?.invalidate()
+        ticker = nil
+        UIApplication.shared.isIdleTimerDisabled = false
+        live.update(activityState(at: now))
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self, self.isActive, self.isPaused else { return }
+            self.live.end(immediately: true)
+            self.audio.stop()
+        }
+        activityPauseTimeout = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 600, execute: timeout)
+    }
+
+    /// Lock Screen and Dynamic Island buttons.
+    func handle(_ action: TimerControlAction) {
+        switch action {
+        case .togglePause: isPaused ? resume() : pauseFromActivity()
+        case .skipForward: skip(1)
+        }
+    }
+
+    /// Get audio and the ticker back after a pause. Also runs when resuming or skipping from the Live Activity.
     private func resumeRunning() {
+        activityPauseTimeout?.cancel()
+        activityPauseTimeout = nil
         if let since = pausedSince {
             pausedTotal += Date().timeIntervalSince(since)
             pausedSince = nil
@@ -146,6 +179,8 @@ final class TimerEngine {
     }
 
     func stop() {
+        activityPauseTimeout?.cancel()
+        activityPauseTimeout = nil
         ticker?.invalidate()
         ticker = nil
         audio.stop()

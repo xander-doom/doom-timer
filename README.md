@@ -16,7 +16,7 @@ Building and running it on your own devices to evaluate it is welcome. Publishin
 
 1. Open `DoomTimer.xcodeproj` in Xcode 26 or later.
 2. Under **Signing & Capabilities**, choose your team for both the `DoomTimer` and `DoomTimerWidgets` targets, and change the bundle IDs to your own (the widget's must start with the app's, e.g. `com.you.DoomTimer.Widgets`).
-3. Run on an iPhone (iOS 17+). Background audio, ducking, haptics and the Dynamic Island need a real device.
+3. Run on an iPhone (iOS 18+). Background audio, ducking, haptics and the Dynamic Island need a real device.
 
 Core logic tests: `cd Packages/DoomTimerCore && swift test`.
 

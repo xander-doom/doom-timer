@@ -2,10 +2,11 @@ import WidgetKit
 import SwiftUI
 import ActivityKit
 
+/// Lock Screen, Dynamic Island and (on a paired Apple Watch) the Smart Stack.
 struct TimerLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TimerActivityAttributes.self) { context in
-            LockScreenView(state: context.state, name: context.attributes.workoutName)
+            ActivityContentView(state: context.state, name: context.attributes.workoutName)
                 .activityBackgroundTint(Color.black.opacity(0.85))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
@@ -34,15 +35,18 @@ struct TimerLiveActivity: Widget {
                         .foregroundStyle(.white)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 8) {
                         SegmentProgress(state: s)
                         HStack {
-                            Text(s.isPaused ? "Paused" : "Next: \(s.nextLabel)")
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(s.isPaused ? "Paused" : "Next: \(s.nextLabel)")
+                                Text("\(min(s.segmentIndex + 1, s.segmentCount)) of \(s.segmentCount)")
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                             Spacer()
-                            Text("\(min(s.segmentIndex + 1, s.segmentCount)) of \(s.segmentCount)")
+                            ActivityControls(state: s)
                         }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 4)
                 }
@@ -65,6 +69,23 @@ struct TimerLiveActivity: Widget {
                     .frame(maxWidth: 36)
             }
             .keylineTint(color)
+        }
+        .supplementalActivityFamilies([.small])
+    }
+}
+
+/// Picks the Apple Watch Smart Stack layout for the small family and the Lock Screen layout otherwise.
+struct ActivityContentView: View {
+    let state: TimerActivityAttributes.ContentState
+    let name: String
+    @Environment(\.activityFamily) private var family
+
+    var body: some View {
+        switch family {
+        case .small:
+            WatchActivityView(state: state)
+        default:
+            LockScreenView(state: state, name: name)
         }
     }
 }
