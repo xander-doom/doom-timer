@@ -57,7 +57,7 @@ struct TimerEditorView: View {
                 Section {
                     Picker("Sound", selection: $sound) {
                         Text("Default (\(TimerSettings.current.sound.title))").tag(SoundMode?.none)
-                        ForEach(SoundMode.allCases) { m in
+                        ForEach(SoundMode.available) { m in
                             Text(m.title).tag(SoundMode?.some(m))
                         }
                     }

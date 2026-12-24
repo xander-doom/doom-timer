@@ -60,6 +60,7 @@ struct DonationPrompt: View {
             .padding(24)
             .background(RoundedRectangle(cornerRadius: 24).fill(Color(hex: 0x111113)))
             .overlay(RoundedRectangle(cornerRadius: 24).stroke(Color(hex: 0x27272A)))
+            .frame(maxWidth: 440)
             .padding(.horizontal, 28)
             .foregroundStyle(.white)
         }

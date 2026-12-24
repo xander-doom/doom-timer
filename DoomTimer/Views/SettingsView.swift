@@ -37,7 +37,7 @@ struct SettingsView: View {
 
                 Section {
                     Picker("Default sound", selection: $sound) {
-                        ForEach(SoundMode.allCases) { m in
+                        ForEach(SoundMode.available) { m in
                             VStack(alignment: .leading) {
                                 Text(m.title)
                                 Text(m.blurb).font(.caption).foregroundStyle(.secondary)

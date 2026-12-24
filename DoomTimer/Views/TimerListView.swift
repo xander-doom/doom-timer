@@ -11,39 +11,14 @@ struct TimerListView: View {
     @State private var creating = false
     @State private var showSettings = false
     @State private var showHistory = false
+    @Environment(\.horizontalSizeClass) private var hSize
     @Query(sort: \WorkoutLog.completedAt, order: .reverse) private var logs: [WorkoutLog]
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                ForEach(timers) { timer in
-                    Button {
-                        engine.start(name: timer.name, spec: timer.spec, sound: timer.sound)
-                        moveToTop(timer)
-                    } label: {
-                        TimerRow(timer: timer)
-                    }
-                    .listRowBackground(Color(hex: 0x111113))
-                    .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) { delete(timer) } label: { Label("Delete", systemImage: "trash") }
-                        Button { editing = timer } label: { Label("Edit", systemImage: "slider.horizontal.3") }.tint(.gray)
-                    }
-                    .contextMenu {
-                        Button { editing = timer } label: { Label("Edit", systemImage: "slider.horizontal.3") }
-                        Button { duplicate(timer) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
-                        Button(role: .destructive) { delete(timer) } label: { Label("Delete", systemImage: "trash") }
-                    }
-                }
-                .onMove(perform: move)
-                }
-
-                Section {
-                    Button { showHistory = true } label: { HistoryRow(logs: logs) }
-                        .listRowBackground(Color(hex: 0x111113))
-                }
+            Group {
+                if hSize == .regular { grid } else { list }
             }
-            .scrollContentBackground(.hidden)
             .background(Color.black)
             .overlay {
                 if timers.isEmpty {
@@ -70,16 +45,101 @@ struct TimerListView: View {
                         .accessibilityLabel("New timer")
                 }
             }
-            .sheet(isPresented: $creating) { TimerEditorView(existing: nil) }
-            .sheet(item: $editing) { TimerEditorView(existing: $0) }
+            .sheet(isPresented: $creating) { TimerEditorView(existing: nil).presentationSizing(.page) }
+            .sheet(item: $editing) { TimerEditorView(existing: $0).presentationSizing(.page) }
             .sheet(isPresented: $showSettings) { SettingsView() }
-            .sheet(isPresented: $showHistory) { HistoryView() }
+            .sheet(isPresented: $showHistory) { HistoryView().presentationSizing(.page) }
             #if DEBUG
             .task { debugAutostart() }
             #endif
         }
         .preferredColorScheme(.dark)
     }
+
+    /// iPhone: a list with swipe actions and drag to reorder.
+    private var list: some View {
+            List {
+                Section {
+                ForEach(timers) { timer in
+                    Button {
+                        start(timer)
+                    } label: {
+                        TimerRow(timer: timer)
+                    }
+                    .listRowBackground(Color(hex: 0x111113))
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) { delete(timer) } label: { Label("Delete", systemImage: "trash") }
+                        Button { editing = timer } label: { Label("Edit", systemImage: "slider.horizontal.3") }.tint(.gray)
+                    }
+                    .contextMenu {
+                        Button { editing = timer } label: { Label("Edit", systemImage: "slider.horizontal.3") }
+                        Button { duplicate(timer) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+                        Button(role: .destructive) { delete(timer) } label: { Label("Delete", systemImage: "trash") }
+                    }
+                }
+                .onMove(perform: move)
+                }
+
+                Section {
+                    Button { showHistory = true } label: { HistoryRow(logs: logs) }
+                        .listRowBackground(Color(hex: 0x111113))
+                }
+            }
+            .scrollContentBackground(.hidden)
+    }
+
+    /// iPad: a grid of timer cards. Long-press for Edit, Duplicate and Delete; drag a card onto another to reorder.
+    private var grid: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320, maximum: 520), spacing: 16)], spacing: 16) {
+                ForEach(timers) { timer in
+                    Button { start(timer) } label: {
+                        TimerRow(timer: timer)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 14)
+                            .background(RoundedRectangle(cornerRadius: 20).fill(Color(hex: 0x111113)))
+                            .contentShape(RoundedRectangle(cornerRadius: 20))
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        Button { editing = timer } label: { Label("Edit", systemImage: "slider.horizontal.3") }
+                        Button { duplicate(timer) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+                        Button(role: .destructive) { delete(timer) } label: { Label("Delete", systemImage: "trash") }
+                    }
+                    .draggable(timer.uuid.uuidString)
+                    .dropDestination(for: String.self) { ids, _ in
+                        reorder(ids.first, onto: timer)
+                    }
+                }
+            }
+            Button { showHistory = true } label: {
+                HistoryRow(logs: logs)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 14)
+                    .background(RoundedRectangle(cornerRadius: 20).fill(Color(hex: 0x111113)))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 28)
+        }
+        .contentMargins(.horizontal, 32, for: .scrollContent)
+        .contentMargins(.vertical, 20, for: .scrollContent)
+    }
+
+    private func start(_ timer: SavedTimer) {
+        engine.start(name: timer.name, spec: timer.spec, sound: timer.sound)
+        moveToTop(timer)
+    }
+
+    /// Grid drag and drop: move the dragged timer into the target's place.
+    private func reorder(_ id: String?, onto target: SavedTimer) -> Bool {
+        guard let id,
+              let from = timers.firstIndex(where: { $0.uuid.uuidString == id }),
+              let to = timers.firstIndex(where: { $0.persistentModelID == target.persistentModelID }),
+              from != to else { return false }
+        move(from: IndexSet(integer: from), to: to > from ? to + 1 : to)
+        return true
+    }
+
 
     #if DEBUG
     /// Screenshot helper: `-autostart <index>` starts a saved timer, `-autopause` pauses it a moment later.
@@ -224,6 +284,26 @@ enum DemoData {
             context.insert(log)
         }
         try? context.save()
+    }
+}
+#endif
+
+#if DEBUG
+/// `-fakelandscape`: draws the app at landscape size, turned sideways, so landscape iPad layouts can be screenshotted
+/// in the simulator (iPadOS doesn't let apps rotate themselves). Rotate the screenshot afterwards.
+struct DebugFakeLandscape: ViewModifier {
+    func body(content: Content) -> some View {
+        if ProcessInfo.processInfo.arguments.contains("-fakelandscape") {
+            GeometryReader { geo in
+                content
+                    .frame(width: geo.size.height, height: geo.size.width)
+                    .rotationEffect(.degrees(-90))
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+            }
+            .ignoresSafeArea()
+        } else {
+            content
+        }
     }
 }
 #endif

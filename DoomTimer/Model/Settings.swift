@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 enum SoundMode: String, CaseIterable, Identifiable {
     case beep, voice, ding, haptic, muted
@@ -12,6 +13,11 @@ enum SoundMode: String, CaseIterable, Identifiable {
         case .haptic: return "Haptic"
         case .muted: return "Muted"
         }
+    }
+
+    /// Modes this device can use: iPads have no vibration motor, so Haptic isn't offered there.
+    static var available: [SoundMode] {
+        UIDevice.current.userInterfaceIdiom == .pad ? allCases.filter { $0 != .haptic } : allCases
     }
 
     /// Whether this mode plays sound, and so keeps the app running in the background between cues.

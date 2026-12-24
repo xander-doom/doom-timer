@@ -16,7 +16,7 @@ Building and running it on your own devices to evaluate it is welcome. Publishin
 
 1. Open `DoomTimer.xcodeproj` in Xcode 26 or later.
 2. Under **Signing & Capabilities**, choose your team for both the `DoomTimer` and `DoomTimerWidgets` targets, and change the bundle IDs to your own (the widget's must start with the app's, e.g. `com.you.DoomTimer.Widgets`).
-3. Run on an iPhone (iOS 18+). Background audio, ducking, haptics and the Dynamic Island need a real device.
+3. Run on an iPhone or iPad (iOS 18+). Background audio, ducking, haptics and the Dynamic Island need a real device.
 
 Core logic tests: `cd Packages/DoomTimerCore && swift test`.
 
@@ -34,6 +34,7 @@ Core logic tests: `cd Packages/DoomTimerCore && swift test`.
 - `-autoedit <n>` opens the editor for saved timer n; `-autocreate` opens a new one.
 - `-autosettings` opens Settings; `-autohistory` opens History.
 - `-supportlink` shows the Ko-fi row in Settings outside the US App Store.
+- `-fakelandscape` draws the app at landscape size turned sideways, so iPad landscape layouts can be screenshotted in the simulator (rotate the image afterwards).
 - `-lockpreview` (with `-autostart`) draws the Lock Screen Live Activity on a mock lock screen, for screenshots.
 - `-workoutcount <n>` sets the completed-workout counter to n (and clears the tip-prompt opt-out), so the next finish is workout n + 1: use 2 to test the rating prompt, 14 for the tip prompt (also needs `-supportlink` outside the US).
 - `-demohistory` adds sample History entries (only when History is empty), for screenshots.

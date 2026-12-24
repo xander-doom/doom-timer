@@ -31,8 +31,14 @@ struct DoomTimerApp: App {
                 .fullScreenCover(isPresented: Binding(get: { engine.isActive }, set: { if !$0 { engine.stop() } })) {
                     TimerView()
                         .environment(engine)
+                        #if DEBUG
+                        .modifier(DebugFakeLandscape())
+                        #endif
                 }
                 .environment(engine)
+                #if DEBUG
+                .modifier(DebugFakeLandscape())
+                #endif
                 .tint(PhasePalette.color("work"))
                 .preferredColorScheme(.dark)
         }

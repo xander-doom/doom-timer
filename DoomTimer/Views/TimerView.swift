@@ -13,6 +13,7 @@ struct TimerView: View {
     @State private var askedForMilestone = false
     @Environment(\.requestReview) private var requestReview
     @State private var lastTap: (time: Date, right: Bool)?
+    @Environment(\.horizontalSizeClass) private var hSize
 
 
     var body: some View {
@@ -31,7 +32,7 @@ struct TimerView: View {
 
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: engine.isPaused || engine.isFinished)) { ctx in
                     if let snap = engine.snapshot(at: ctx.date) {
-                        content(snap)
+                        content(snap, size: geo.size)
                     }
                 }
                 .allowsHitTesting(false)
@@ -102,97 +103,159 @@ struct TimerView: View {
 
     // MARK: Layout
 
+    /// iPhone (and narrow iPad windows) get the original layout at 1x. Full-size iPads scale it up, and in landscape
+    /// put the dial beside the labels.
     @ViewBuilder
-    private func content(_ s: TimerEngine.Snapshot) -> some View {
-        let color = s.segment.phase.color
+    private func content(_ s: TimerEngine.Snapshot, size: CGSize) -> some View {
+        if hSize == .regular && size.width > size.height * 1.15 {
+            let dial = max(310, min(size.height * 0.62, size.width * 0.45))
+            wideContent(s, dial: dial, k: dial / 310)
+        } else if hSize == .regular {
+            tallContent(s, k: max(1, min(2, size.width / 420, size.height / 760)))
+        } else {
+            tallContent(s, k: 1)
+        }
+    }
+
+    private func tallContent(_ s: TimerEngine.Snapshot, k: CGFloat) -> some View {
         let paused = engine.isPaused
-        VStack(spacing: 0) {
-            VStack(spacing: 6) {
-                Text(s.segment.label.uppercased())
-                    .font(.system(size: 14, weight: .semibold, design: .default))
-                    .tracking(14 * 0.28)
-                    .foregroundStyle(color)
-                Text(s.segment.detail.isEmpty ? engine.workoutName : s.segment.detail)
-                    .font(.system(size: 14))
-                    .foregroundStyle(PhasePalette.muted)
-                if paused {
-                    Label("Paused", systemImage: "pause.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .textCase(.uppercase)
-                        .tracking(0.7)
-                        .padding(.horizontal, 12).padding(.vertical, 5)
-                        .background(Capsule().fill(Color(hex: 0x18181B)))
-                        .foregroundStyle(Color(hex: 0xE4E4E7))
-                        .padding(.top, 6)
-                }
-            }
-            .frame(minHeight: 96, alignment: .top)
-            .padding(.top, 64)
+        return VStack(spacing: 0) {
+            header(s, k: k, alignment: .center)
+                .frame(minHeight: 96 * k, alignment: .top)
+                .padding(.top, 64 + 16 * (k - 1))
 
             Spacer(minLength: 12)
-
-            ZStack {
-                Circle().stroke(PhasePalette.track, lineWidth: 8)
-                // Drains clockwise: the remaining arc ends at 12 o'clock, its leading edge moves clockwise.
-                Circle()
-                    .trim(from: 1 - s.fraction, to: 1)
-                    .stroke(paused ? Color(hex: 0x3F3F46) : color, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .shadow(color: paused ? .clear : color.opacity(0.75), radius: 10)
-                Text(formatSeconds(s.displaySeconds))
-                    .font(.system(size: s.displaySeconds >= 600 ? 96 : (s.displaySeconds >= 60 ? 120 : 168), weight: .medium, design: .rounded))
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                    .foregroundStyle(paused ? Color(hex: 0x71717A) : .white)
-                    .shadow(color: paused ? .clear : color.opacity(0.45), radius: 28)
-                    .padding(.horizontal, 30)
-            }
-            .frame(width: 310, height: 310)
-            .accessibilityElement()
-            .accessibilityLabel("\(s.displaySeconds) seconds left in \(s.segment.label)")
-
+            dial(s, size: 310 * k, k: k)
             Spacer(minLength: 12)
 
             // Reserved space so pausing doesn't move anything; only the opacity changes.
-            hints
+            hints(k: k)
                 .opacity(paused ? 1 : 0)
-                .padding(.bottom, 18)
+                .padding(.bottom, 18 * k)
 
             HStack(alignment: .bottom) {
-                infoBlock("Next", s.next.map { "\($0.label) · \(formatClock($0.duration))" } ?? "Finish", alignment: .leading)
+                infoBlock("Next", nextText(s), alignment: .leading, k: k)
                 Spacer()
-                infoBlock("Total left", formatClock(Int(s.totalRemaining.rounded(.up))), alignment: .trailing)
+                infoBlock("Total left", totalText(s), alignment: .trailing, k: k)
             }
-            .padding(.bottom, 26)
+            .padding(.bottom, 26 * k)
 
-            Text("Tap anywhere to resume")
-                .font(.system(size: 13))
-                .foregroundStyle(PhasePalette.muted)
+            resumeHint(k: k)
                 .padding(.bottom, 18)
                 .opacity(paused ? 1 : 0)
 
-            SegmentTimeline(segments: engine.segments, current: s.index)
+            SegmentTimeline(segments: engine.segments, current: s.index, height: 5 * min(k, 1.5))
                 .padding(.bottom, 20)
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 28 * k)
     }
 
-    private func infoBlock(_ label: String, _ value: String, alignment: HorizontalAlignment) -> some View {
-        VStack(alignment: alignment, spacing: 4) {
+    /// iPad landscape: dial on the left, phase and times on the right, hints and the timeline across the bottom.
+    private func wideContent(_ s: TimerEngine.Snapshot, dial size: CGFloat, k: CGFloat) -> some View {
+        let paused = engine.isPaused
+        return VStack(spacing: 0) {
+            Spacer(minLength: 64)
+            HStack(spacing: 64 * k) {
+                dial(s, size: size, k: k)
+                VStack(alignment: .leading, spacing: 30 * k) {
+                    header(s, k: k, alignment: .leading)
+                    infoBlock("Next", nextText(s), alignment: .leading, k: k)
+                    infoBlock("Total left", totalText(s), alignment: .leading, k: k)
+                }
+                .frame(minWidth: 220 * k, alignment: .leading)
+            }
+            Spacer(minLength: 16)
+            ZStack {
+                hints(k: k)
+                resumeHint(k: k)
+            }
+            .opacity(paused ? 1 : 0)
+            .padding(.bottom, 20)
+            SegmentTimeline(segments: engine.segments, current: s.index, height: 8)
+                .padding(.bottom, 24)
+        }
+        .padding(.horizontal, 48)
+    }
+
+    private func header(_ s: TimerEngine.Snapshot, k: CGFloat, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 6 * k) {
+            Text(s.segment.label.uppercased())
+                .font(.system(size: 14 * k, weight: .semibold))
+                .tracking(14 * k * 0.28)
+                .foregroundStyle(s.segment.phase.color)
+            Text(s.segment.detail.isEmpty ? engine.workoutName : s.segment.detail)
+                .font(.system(size: 14 * k))
+                .foregroundStyle(PhasePalette.muted)
+            if engine.isPaused {
+                Label("Paused", systemImage: "pause.fill")
+                    .font(.system(size: 12 * k, weight: .semibold))
+                    .textCase(.uppercase)
+                    .tracking(0.7 * k)
+                    .padding(.horizontal, 12 * k).padding(.vertical, 5 * k)
+                    .background(Capsule().fill(Color(hex: 0x18181B)))
+                    .foregroundStyle(Color(hex: 0xE4E4E7))
+                    .padding(.top, 6 * k)
+            }
+        }
+    }
+
+    private func dial(_ s: TimerEngine.Snapshot, size: CGFloat, k: CGFloat) -> some View {
+        let color = s.segment.phase.color
+        let paused = engine.isPaused
+        let line = 8 * min(k, 1.75)
+        let digits: CGFloat = s.displaySeconds >= 600 ? 96 : (s.displaySeconds >= 60 ? 120 : 168)
+        return ZStack {
+            Circle().stroke(PhasePalette.track, lineWidth: line)
+            // Drains clockwise: the remaining arc ends at 12 o'clock, its leading edge moves clockwise.
+            Circle()
+                .trim(from: 1 - s.fraction, to: 1)
+                .stroke(paused ? Color(hex: 0x3F3F46) : color, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .shadow(color: paused ? .clear : color.opacity(0.75), radius: 10 * min(k, 1.5))
+            Text(formatSeconds(s.displaySeconds))
+                .font(.system(size: digits * size / 310, weight: .medium, design: .rounded))
+                .monospacedDigit()
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
+                .foregroundStyle(paused ? Color(hex: 0x71717A) : .white)
+                .shadow(color: paused ? .clear : color.opacity(0.45), radius: 28 * min(k, 1.5))
+                .padding(.horizontal, 30 * size / 310)
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement()
+        .accessibilityLabel("\(s.displaySeconds) seconds left in \(s.segment.label)")
+    }
+
+    private func nextText(_ s: TimerEngine.Snapshot) -> String {
+        s.next.map { "\($0.label) · \(formatClock($0.duration))" } ?? "Finish"
+    }
+
+    private func totalText(_ s: TimerEngine.Snapshot) -> String {
+        formatClock(Int(s.totalRemaining.rounded(.up)))
+    }
+
+    private func resumeHint(k: CGFloat) -> some View {
+        Text("Tap anywhere to resume")
+            .font(.system(size: 13 * min(k, 1.4)))
+            .foregroundStyle(PhasePalette.muted)
+    }
+
+    private func infoBlock(_ label: String, _ value: String, alignment: HorizontalAlignment, k: CGFloat) -> some View {
+        VStack(alignment: alignment, spacing: 4 * k) {
             Text(label.uppercased())
-                .font(.system(size: 12))
-                .tracking(12 * 0.08)
+                .font(.system(size: 12 * k))
+                .tracking(12 * k * 0.08)
                 .foregroundStyle(PhasePalette.faint)
             Text(value)
-                .font(.system(size: 20, weight: .medium))
+                .font(.system(size: 20 * k, weight: .medium))
                 .foregroundStyle(Color(hex: 0xF4F4F5))
                 .monospacedDigit()
         }
     }
 
-    private var hints: some View {
-        HStack {
+    private func hints(k: CGFloat) -> some View {
+        let k = min(k, 1.4)
+        return HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Image(systemName: "chevron.backward.2")
                 Text("Double-tap\nto go back")
@@ -203,7 +266,7 @@ struct TimerView: View {
                 Text("Double-tap\nto skip").multilineTextAlignment(.trailing)
             }
         }
-        .font(.system(size: 12))
+        .font(.system(size: 12 * k))
         .foregroundStyle(PhasePalette.muted)
         .accessibilityHidden(true)
     }
