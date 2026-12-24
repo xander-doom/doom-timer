@@ -12,6 +12,8 @@ A free interval timer for iPhone, built natively in SwiftUI. HIIT, Tabata, EMOM,
 - **History:** completed workouts are logged automatically, with optional notes.
 
 ## Building
+Building and running it on your own devices to evaluate it is welcome. Publishing it or an app based on it is not; see [License](#license).
+
 1. Open `DoomTimer.xcodeproj` in Xcode 26 or later.
 2. Under **Signing & Capabilities**, choose your team for both the `DoomTimer` and `DoomTimerWidgets` targets, and change the bundle IDs to your own (the widget's must start with the app's, e.g. `com.you.DoomTimer.Widgets`).
 3. Run on an iPhone (iOS 17+). Background audio, ducking, haptics and the Dynamic Island need a real device.
@@ -37,3 +39,6 @@ Core logic tests: `cd Packages/DoomTimerCore && swift test`.
 
 ## Support
 Doom Timer is free. If it's useful to you, you can [support it on Ko-fi](https://ko-fi.com/xanderdoom). Questions and bugs: support@xanderdoom.com.
+
+## License
+Source-available, not open source. You're welcome to read, review and build the code for personal evaluation, but publishing it or an app based on it, redistributing it, or using it commercially needs written permission. See [LICENSE](LICENSE).
