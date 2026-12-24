@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 import DoomTimerCore
 
 /// The OLED-dark timer screen.
@@ -8,6 +9,9 @@ struct TimerView: View {
     @Environment(TimerEngine.self) private var engine
     @State private var confirmExit = false
     @State private var showNotes = false
+    @State private var showDonation = false
+    @State private var askedForMilestone = false
+    @Environment(\.requestReview) private var requestReview
     @State private var lastTap: (time: Date, right: Bool)?
 
 
@@ -243,6 +247,30 @@ struct TimerView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
         .foregroundStyle(.white)
+        .overlay {
+            if showDonation {
+                DonationPrompt(completedCount: engine.completedCount) {
+                    withAnimation { showDonation = false }
+                }
+            }
+        }
+        .task { await askForMilestone() }
+    }
+
+    /// After certain workouts, ask for an App Store rating (Apple's own prompt; iOS decides whether it actually
+    /// appears) or, on the US storefront, for a tip.
+    private func askForMilestone() async {
+        guard !askedForMilestone, let milestone = engine.milestone else { return }
+        askedForMilestone = true
+        switch milestone {
+        case .review:
+            try? await Task.sleep(for: .seconds(1))
+            requestReview()
+        case .donation:
+            guard !Milestones.donationOptedOut, await SupportLink.isAvailable() else { return }
+            try? await Task.sleep(for: .seconds(0.8))
+            withAnimation { showDonation = true }
+        }
     }
 
     private func formatSeconds(_ s: Int) -> String {

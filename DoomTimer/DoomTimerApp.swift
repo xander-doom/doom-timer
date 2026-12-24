@@ -9,6 +9,9 @@ struct DoomTimerApp: App {
 
     init() {
         TimerSettings.registerDefaults()
+        #if DEBUG
+        Milestones.applyDebugArguments()
+        #endif
         do {
             container = try ModelContainer(for: SavedTimer.self, WorkoutLog.self)
         } catch {

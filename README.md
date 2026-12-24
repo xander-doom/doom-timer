@@ -35,6 +35,7 @@ Core logic tests: `cd Packages/DoomTimerCore && swift test`.
 - `-autosettings` opens Settings; `-autohistory` opens History.
 - `-supportlink` shows the Ko-fi row in Settings outside the US App Store.
 - `-lockpreview` (with `-autostart`) draws the Lock Screen Live Activity on a mock lock screen, for screenshots.
+- `-workoutcount <n>` sets the completed-workout counter to n (and clears the tip-prompt opt-out), so the next finish is workout n + 1: use 2 to test the rating prompt, 14 for the tip prompt (also needs `-supportlink` outside the US).
 - `-demohistory` adds sample History entries (only when History is empty), for screenshots.
 
 ## Support

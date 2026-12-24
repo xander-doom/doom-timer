@@ -161,4 +161,12 @@ final class CueTests: XCTestCase {
         XCTAssertEqual(crossedCues(cues, from: 0.02, to: 0).map(\.kind), [.transition(next: .rest)])
         XCTAssertTrue(crossedCues(cues, from: 2.5, to: 2.4).isEmpty)
     }
+
+    func testMilestones() {
+        let asks = (1...50).compactMap { n in Milestone.after(completedWorkouts: n).map { (n, $0) } }
+        XCTAssertEqual(asks.map(\.0), [3, 15, 20, 30, 35, 45, 50])
+        XCTAssertEqual(asks.map(\.1), [.review, .donation, .review, .donation, .review, .donation, .review])
+        XCTAssertNil(Milestone.after(completedWorkouts: 0))
+        XCTAssertNil(Milestone.after(completedWorkouts: 5))
+    }
 }

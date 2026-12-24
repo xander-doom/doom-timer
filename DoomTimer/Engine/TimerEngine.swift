@@ -28,6 +28,9 @@ final class TimerEngine {
     private(set) var segments: [Segment] = []
     /// The log entry saved when the current workout completed, for adding notes from the finish screen.
     private(set) var completedLog: WorkoutLog?
+    /// What the finish screen should ask for (a rating or a tip), based on how many workouts are done.
+    private(set) var milestone: Milestone?
+    private(set) var completedCount = 0
 
     /// Where completed workouts are logged. Set by the app at launch.
     @ObservationIgnored var logContext: ModelContext?
@@ -61,6 +64,7 @@ final class TimerEngine {
         pausedSince = nil
         pausedTotal = 0
         completedLog = nil
+        milestone = nil
         segments = segs
         clock = TimerClock(durations: segs.map(\.duration))
         tracker = ElapsedTracker()
@@ -152,6 +156,7 @@ final class TimerEngine {
         isFinished = false
         segments = []
         completedLog = nil
+        milestone = nil
     }
 
     /// Play a sample cue with the current settings (for the volume slider and voice picker).
@@ -277,6 +282,8 @@ final class TimerEngine {
         logContext.insert(log)
         try? logContext.save()
         completedLog = log
+        completedCount = Milestones.recordCompletion(context: logContext)
+        milestone = Milestone.after(completedWorkouts: completedCount)
     }
 
     #if DEBUG
