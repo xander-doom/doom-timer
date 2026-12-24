@@ -123,11 +123,10 @@ final class TimerEngine {
         DispatchQueue.main.asyncAfter(deadline: .now() + 600, execute: timeout)
     }
 
-    /// Lock Screen and Dynamic Island buttons.
+    /// The Lock Screen and Dynamic Island pause button.
     func handle(_ action: TimerControlAction) {
         switch action {
         case .togglePause: isPaused ? resume() : pauseFromActivity()
-        case .skipForward: skip(1)
         }
     }
 

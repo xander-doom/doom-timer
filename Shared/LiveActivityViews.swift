@@ -94,32 +94,22 @@ struct LockScreenView: View {
     }
 }
 
-/// Pause/resume and skip buttons for the Lock Screen and the expanded Dynamic Island.
+/// Pause/resume button for the Lock Screen and the expanded Dynamic Island.
 struct ActivityControls: View {
     let state: TimerActivityAttributes.ContentState
 
     var body: some View {
         if !state.isFinished {
-            HStack(spacing: 8) {
-                Button(intent: TogglePauseIntent()) {
-                    icon(state.isPaused ? "play.fill" : "pause.fill")
-                }
-                .accessibilityLabel(state.isPaused ? "Resume" : "Pause")
-                Button(intent: SkipSegmentIntent()) {
-                    icon("forward.end.fill")
-                }
-                .accessibilityLabel("Skip to next segment")
+            Button(intent: TogglePauseIntent()) {
+                Image(systemName: state.isPaused ? "play.fill" : "pause.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(Color.white.opacity(0.16)))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(state.isPaused ? "Resume" : "Pause")
         }
-    }
-
-    private func icon(_ name: String) -> some View {
-        Image(systemName: name)
-            .font(.system(size: 14, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(width: 36, height: 36)
-            .background(Circle().fill(Color.white.opacity(0.16)))
     }
 }
 
