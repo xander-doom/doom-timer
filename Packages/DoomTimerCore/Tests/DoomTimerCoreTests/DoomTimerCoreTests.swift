@@ -50,6 +50,10 @@ final class CompileTests: XCTestCase {
         let segs = spec.compile()
         XCTAssertEqual(segs.count, 6, "zero-length steps are skipped")
         XCTAssertEqual(segs[0].label, "Max hang")
+        XCTAssertEqual(segs[0].name, "Max hang")
+        XCTAssertEqual(segs[0].phase.title, "Work")
+        XCTAssertEqual(segs[1].name, "", "unnamed steps have no name")
+        XCTAssertEqual(WorkoutSpec(kind: .countdown, work: 60).compile()[0].name, "", "built-in labels aren't names")
         XCTAssertEqual(segs[1].label, "Rest")
         XCTAssertEqual(segs[5].detail, "Round 3 of 3")
     }

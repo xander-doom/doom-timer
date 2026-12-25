@@ -270,14 +270,18 @@ public struct WorkoutSpec: Codable, Equatable, Sendable {
 public struct Segment: Equatable, Sendable {
     public var phase: Phase
     public var duration: Int
+    /// What to call this segment in compact places (Live Activity, "Next"): the custom step name if there is one.
     public var label: String
+    /// The name the user gave a custom step ("Barbell squats"), or empty. The timer screen shows it under the phase.
+    public var name: String
     /// e.g. "Set 2 of 3 · Rep 3 of 6"
     public var detail: String
 
-    public init(phase: Phase, duration: Int, label: String? = nil, detail: String = "") {
+    public init(phase: Phase, duration: Int, label: String? = nil, name: String = "", detail: String = "") {
         self.phase = phase
         self.duration = duration
         self.label = (label?.isEmpty == false ? label! : phase.title)
+        self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         self.detail = detail
     }
 }
@@ -286,8 +290,8 @@ extension WorkoutSpec {
     /// Flattens the workout into the ordered list of segments the timer plays.
     public func compile() -> [Segment] {
         var out: [Segment] = []
-        func add(_ p: Phase, _ d: Int, label: String? = nil, detail: String = "") {
-            if d > 0 { out.append(Segment(phase: p, duration: d, label: label, detail: detail)) }
+        func add(_ p: Phase, _ d: Int, label: String? = nil, name: String = "", detail: String = "") {
+            if d > 0 { out.append(Segment(phase: p, duration: d, label: label, name: name, detail: detail)) }
         }
         let hasWarmCool = kind != .countdown && kind != .custom
         if hasWarmCool { add(.warmup, warmup) }
@@ -331,7 +335,7 @@ extension WorkoutSpec {
             let n = max(1, repeatCount)
             for r in 1...n {
                 for st in steps {
-                    add(st.phase, st.duration, label: st.label, detail: n > 1 ? "Round \(r) of \(n)" : "")
+                    add(st.phase, st.duration, label: st.label, name: st.label, detail: n > 1 ? "Round \(r) of \(n)" : "")
                 }
             }
         }

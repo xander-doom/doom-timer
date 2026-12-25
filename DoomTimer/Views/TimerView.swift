@@ -179,10 +179,20 @@ struct TimerView: View {
 
     private func header(_ s: TimerEngine.Snapshot, k: CGFloat, alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 6 * k) {
-            Text(s.segment.label.uppercased())
+            // A custom step name goes under the phase, big and white, so it can be read from a distance.
+            let name = s.segment.name
+            Text((name.isEmpty ? s.segment.label : s.segment.phase.title).uppercased())
                 .font(.system(size: 14 * k, weight: .semibold))
                 .tracking(14 * k * 0.28)
                 .foregroundStyle(s.segment.phase.color)
+            if !name.isEmpty {
+                Text(name)
+                    .font(.system(size: 34 * k, weight: .bold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(alignment == .center ? .center : .leading)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+            }
             Text(s.segment.detail.isEmpty ? engine.workoutName : s.segment.detail)
                 .font(.system(size: 14 * k))
                 .foregroundStyle(PhasePalette.muted)
