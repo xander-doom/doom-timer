@@ -24,8 +24,13 @@ struct TimerLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        TotalLeftText(state: s).font(.headline.monospacedDigit())
-                        Text("left").font(.caption2).foregroundStyle(.secondary)
+                        if let rounds = s.rounds {
+                            Text("\(rounds)").font(.headline.monospacedDigit())
+                            Text(rounds == 1 ? "round" : "rounds").font(.caption2).foregroundStyle(.secondary)
+                        } else {
+                            TotalLeftText(state: s).font(.headline.monospacedDigit())
+                            Text("left").font(.caption2).foregroundStyle(.secondary)
+                        }
                     }
                     .padding(.trailing, 4)
                 }

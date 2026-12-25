@@ -13,7 +13,7 @@ struct CountdownText: View {
         } else if state.isPaused {
             Text(clock(state.pausedRemaining))
         } else {
-            Text(timerInterval: state.segmentStart...state.segmentEnd, countsDown: true)
+            Text(timerInterval: state.segmentStart...state.segmentEnd, countsDown: state.countsUp != true)
                 .multilineTextAlignment(.center)
         }
     }
@@ -41,7 +41,7 @@ struct SegmentProgress: View {
             if state.isPaused || state.isFinished {
                 ProgressView(value: state.isFinished ? 0 : state.pausedProgress)
             } else {
-                ProgressView(timerInterval: state.segmentStart...state.segmentEnd, countsDown: true) {
+                ProgressView(timerInterval: state.segmentStart...state.segmentEnd, countsDown: state.countsUp != true) {
                     EmptyView()
                 } currentValueLabel: {
                     EmptyView()
@@ -64,7 +64,9 @@ struct LockScreenView: View {
                 CountdownText(state: state)
                     .font(.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit())
                     .foregroundStyle(.white)
-                    .frame(width: 110, alignment: .leading)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(width: 118, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.isFinished ? "Workout complete" : (state.isPaused ? "\(state.label) · Paused" : state.label))
                         .font(.headline)
@@ -78,11 +80,18 @@ struct LockScreenView: View {
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 0) {
-                    TotalLeftText(state: state)
-                        .font(.title3.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: 80, alignment: .trailing)
-                    Text("left").font(.caption2).foregroundStyle(PhasePalette.muted)
+                    if let rounds = state.rounds {
+                        Text("\(rounds)")
+                            .font(.title3.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                        Text(rounds == 1 ? "round" : "rounds").font(.caption2).foregroundStyle(PhasePalette.muted)
+                    } else {
+                        TotalLeftText(state: state)
+                            .font(.title3.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: 80, alignment: .trailing)
+                        Text("left").font(.caption2).foregroundStyle(PhasePalette.muted)
+                    }
                 }
             }
             HStack(spacing: 12) {

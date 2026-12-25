@@ -49,6 +49,8 @@ enum Presets {
             ("HIIT 40/20", WorkoutSpec(kind: .interval, warmup: 10, work: 40, rest: 20, rounds: 8, cooldown: 120)),
             ("Tabata", .defaults(for: .tabata)),
             ("EMOM 10", WorkoutSpec(kind: .emom, warmup: 10, work: 60, rounds: 10)),
+            ("AMRAP 12", .defaults(for: .amrap)),
+            ("For time (15 cap)", .defaults(for: .forTime)),
             ("Circuit", WorkoutSpec(kind: .custom, steps: [
                 CustomStep(phase: .warmup, duration: 10),
                 CustomStep(phase: .work, duration: 45, label: "Squats"),

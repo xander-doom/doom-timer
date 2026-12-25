@@ -21,7 +21,7 @@ Everything to paste into App Store Connect for version 1.0. Character limits are
 
 **Promotional text (170).** Can be changed any time without a new build.
 
-> A loud, simple interval timer for HIIT, Tabata, EMOM, circuits, runs and hangboard repeaters. Big countdown, clear cues, and a live countdown in the Dynamic Island.
+> A loud, simple interval timer for HIIT, Tabata, EMOM, AMRAP, circuits, runs and hangboard repeaters. Big countdown, clear cues, and a live countdown in the Dynamic Island.
 
 **Description (4000)**
 
@@ -29,9 +29,10 @@ Everything to paste into App Store Connect for version 1.0. Character limits are
 >
 > EVERY KIND OF INTERVAL
 > • Interval: work and rest for as many rounds as you like
-> • Double interval: work one side, a quick switch, then the other side. Made for single-arm and single-leg moves
+> • Double interval: work one side, a quick switch, then the other side, in reps and sets. Made for single-arm and single-leg moves
 > • Repeaters: reps with a short break, grouped into sets with a longer rest. Built for hangboard training
 > • Tabata, EMOM and plain countdowns
+> • AMRAP and For Time: tap anywhere to count rounds, with split times for every round
 > • Custom: any sequence of named steps, repeated
 >
 > MADE TO USE MID-WORKOUT
@@ -51,13 +52,13 @@ Everything to paste into App Store Connect for version 1.0. Character limits are
 > • Keeps running with the screen locked
 >
 > LOG EVERY SESSION
-> • Finished workouts are saved automatically
+> • Finished workouts are saved automatically, with your AMRAP rounds and For Time results
 > • Add notes on weights, grades and how it felt
 >
 > No account, no ads, no tracking. Everything stays on your phone.
 
-**Keywords (100)**: `interval,hiit,tabata,emom,hangboard,repeaters,climbing,circuit,workout,rest,rounds,boxing,stopwatch` (99)
-Words already in the name or subtitle don't need repeating. Commas, no spaces.
+**Keywords (100)**: `hangboard,climbing,circuit,workout,gym,crossfit,wod,boxing,run,round,rest,countdown,amrap,plank` (95)
+Words already in the name ("Interval Timer") or subtitle (HIIT, Tabata, EMOM, Repeaters) are searched anyway, so they aren't repeated here. Commas, no spaces; singular words cover plurals.
 
 **Support URL**: https://xander-doom.github.io/doom-timer/support.html
 **Marketing URL**: https://xander-doom.github.io/doom-timer/ (optional)

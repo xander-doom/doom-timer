@@ -20,7 +20,10 @@ public enum Phase: String, Codable, CaseIterable, Sendable {
 
 /// Timer types offered in the editor. Each one only shows the fields it needs.
 public enum TimerKind: String, Codable, CaseIterable, Sendable {
-    case countdown, interval, doubleInterval, repeaters, tabata, emom, custom
+    case countdown, interval, doubleInterval, repeaters, tabata, emom, amrap, forTime, custom
+
+    /// AMRAP and For Time: one long block where tapping the screen counts rounds.
+    public var countsRounds: Bool { self == .amrap || self == .forTime }
 
     public var title: String {
         switch self {
@@ -30,6 +33,8 @@ public enum TimerKind: String, Codable, CaseIterable, Sendable {
         case .repeaters: return "Repeaters"
         case .tabata: return "Tabata"
         case .emom: return "EMOM"
+        case .amrap: return "AMRAP"
+        case .forTime: return "For time"
         case .custom: return "Custom"
         }
     }
@@ -42,6 +47,8 @@ public enum TimerKind: String, Codable, CaseIterable, Sendable {
         case .repeaters: return "Work reps with a short set break between them, grouped into sets with a longer rest between sets."
         case .tabata: return "Interval preset: 20s work, 10s rest, 8 rounds."
         case .emom: return "Every minute on the minute: one work block per round."
+        case .amrap: return "As many rounds as possible: counts down, and you tap the screen to count each round."
+        case .forTime: return "Counts up until you tap Finish, with an optional time cap. Tap the screen to count rounds."
         case .custom: return "Any list of segments, repeated as many times as you like."
         }
     }
@@ -53,6 +60,8 @@ public enum TimerKind: String, Codable, CaseIterable, Sendable {
         case .doubleInterval: return [.warmup, .work, .switchTime, .setBreak, .reps, .sets, .rest, .cooldown]
         case .repeaters: return [.warmup, .work, .setBreak, .reps, .sets, .rest, .cooldown]
         case .emom: return [.warmup, .work, .rounds, .cooldown]
+        case .amrap: return [.warmup, .work, .cooldown]
+        case .forTime: return [.warmup, .timeCap, .cooldown]
         case .custom: return []
         }
     }
@@ -60,7 +69,7 @@ public enum TimerKind: String, Codable, CaseIterable, Sendable {
 
 public enum WorkoutField: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
-    case warmup, work, switchTime, rest, reps, sets, setBreak, rounds, cooldown
+    case warmup, work, switchTime, timeCap, rest, reps, sets, setBreak, rounds, cooldown
 
     public var isCount: Bool { self == .reps || self == .sets || self == .rounds }
 
@@ -70,6 +79,7 @@ public enum WorkoutField: String, CaseIterable, Identifiable, Sendable {
         case .warmup: return .warmup
         case .work: return .work
         case .switchTime: return .switchSides
+        case .timeCap: return .work
         case .rest: return .rest
         case .setBreak: return .setBreak
         case .cooldown: return .cooldown
@@ -78,18 +88,22 @@ public enum WorkoutField: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// Optional fields can be set to 0, which turns them off.
-    public var isOptional: Bool { self == .warmup || self == .cooldown || self == .setBreak || self == .switchTime }
+    public var isOptional: Bool {
+        self == .warmup || self == .cooldown || self == .setBreak || self == .switchTime || self == .timeCap
+    }
 
     public func title(for kind: TimerKind) -> String {
         switch (self, kind) {
         case (.work, .countdown): return "Duration"
         case (.work, .emom): return "Every"
+        case (.work, .amrap): return "Time"
         case (.rounds, .emom): return "Rounds"
         default:
             switch self {
             case .warmup: return "Warm-up"
             case .work: return "Work"
             case .switchTime: return "Switch"
+            case .timeCap: return "Time cap"
             case .rest: return "Rest"
             case .reps: return "Reps per set"
             case .sets: return "Sets"
@@ -126,6 +140,8 @@ public struct WorkoutSpec: Codable, Equatable, Sendable {
     public var setBreak: Int
     /// Double interval: the pause between side 1 and side 2 of each rep.
     public var switchTime: Int
+    /// For Time: when the workout stops if you haven't tapped Finish. 0 means no cap.
+    public var timeCap: Int
     public var rounds: Int
     public var cooldown: Int
     public var steps: [CustomStep]
@@ -139,8 +155,8 @@ public struct WorkoutSpec: Codable, Equatable, Sendable {
     public static let currentVersion = 3
 
     public init(kind: TimerKind, warmup: Int = 0, work: Int = 30, rest: Int = 10, reps: Int = 6, sets: Int = 3,
-                setBreak: Int = 3, switchTime: Int = 5, rounds: Int = 8, cooldown: Int = 0, steps: [CustomStep] = [],
-                repeatCount: Int = 1) {
+                setBreak: Int = 3, switchTime: Int = 5, timeCap: Int = 900, rounds: Int = 8, cooldown: Int = 0,
+                steps: [CustomStep] = [], repeatCount: Int = 1) {
         self.kind = kind
         self.warmup = warmup
         self.work = work
@@ -149,6 +165,7 @@ public struct WorkoutSpec: Codable, Equatable, Sendable {
         self.sets = sets
         self.setBreak = setBreak
         self.switchTime = switchTime
+        self.timeCap = timeCap
         self.rounds = rounds
         self.cooldown = cooldown
         self.steps = steps
@@ -157,7 +174,7 @@ public struct WorkoutSpec: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case kind, warmup, work, rest, reps, sets, setBreak, switchTime, rounds, cooldown, steps, repeatCount, version
+        case kind, warmup, work, rest, reps, sets, setBreak, switchTime, timeCap, rounds, cooldown, steps, repeatCount, version
     }
 
     public init(from decoder: Decoder) throws {
@@ -170,6 +187,7 @@ public struct WorkoutSpec: Codable, Equatable, Sendable {
         sets = try c.decode(Int.self, forKey: .sets)
         setBreak = try c.decode(Int.self, forKey: .setBreak)
         switchTime = try c.decodeIfPresent(Int.self, forKey: .switchTime) ?? 5
+        timeCap = try c.decodeIfPresent(Int.self, forKey: .timeCap) ?? 900
         rounds = try c.decode(Int.self, forKey: .rounds)
         cooldown = try c.decode(Int.self, forKey: .cooldown)
         steps = try c.decode([CustomStep].self, forKey: .steps)
@@ -199,6 +217,8 @@ public struct WorkoutSpec: Codable, Equatable, Sendable {
         case .repeaters: return WorkoutSpec(kind: kind, warmup: w, work: 7, rest: 180, reps: 6, sets: 3, setBreak: 3)
         case .tabata: return WorkoutSpec(kind: kind, warmup: w, work: 20, rest: 10, rounds: 8)
         case .emom: return WorkoutSpec(kind: kind, warmup: w, work: 60, rounds: 10)
+        case .amrap: return WorkoutSpec(kind: kind, warmup: w, work: 720)
+        case .forTime: return WorkoutSpec(kind: kind, warmup: w, timeCap: 900)
         case .custom:
             return WorkoutSpec(kind: kind, steps: [
                 CustomStep(phase: .warmup, duration: w),
@@ -217,6 +237,7 @@ public struct WorkoutSpec: Codable, Equatable, Sendable {
         case .sets: return sets
         case .setBreak: return setBreak
         case .switchTime: return switchTime
+        case .timeCap: return timeCap
         case .rounds: return rounds
         case .cooldown: return cooldown
         }
@@ -232,6 +253,7 @@ public struct WorkoutSpec: Codable, Equatable, Sendable {
         case .sets: sets = max(1, v)
         case .setBreak: setBreak = v
         case .switchTime: switchTime = v
+        case .timeCap: timeCap = v
         case .rounds: rounds = max(1, v)
         case .cooldown: cooldown = v
         }
@@ -241,8 +263,9 @@ public struct WorkoutSpec: Codable, Equatable, Sendable {
     public func converted(to newKind: TimerKind) -> WorkoutSpec {
         guard newKind != kind else { return self }
         var s = WorkoutSpec.defaults(for: newKind)
-        if newKind != .tabata && newKind != .emom && newKind != .countdown && newKind != .custom
-            && kind != .countdown && kind != .custom && kind != .emom {
+        // Work and rest carry over between the work/rest types (Tabata values can seed the others, not the reverse).
+        let ownTiming: Set<TimerKind> = [.tabata, .emom, .countdown, .custom, .amrap, .forTime]
+        if !ownTiming.contains(newKind) && (kind == .tabata || !ownTiming.contains(kind)) {
             s.work = work
             s.rest = rest
         }
@@ -265,6 +288,12 @@ public struct WorkoutSpec: Codable, Equatable, Sendable {
     }
 
     public var totalSeconds: Int { compile().reduce(0) { $0 + $1.duration } }
+
+    /// For Time with no cap: there's no meaningful total length.
+    public var isOpenEnded: Bool { kind == .forTime && timeCap <= 0 }
+
+    /// How long an uncapped For Time block is allowed to run.
+    public static let openEndedLimit = 2 * 3600
 }
 
 public struct Segment: Equatable, Sendable {
@@ -276,13 +305,23 @@ public struct Segment: Equatable, Sendable {
     public var name: String
     /// e.g. "Set 2 of 3 · Rep 3 of 6"
     public var detail: String
+    /// AMRAP / For Time main block: tapping the screen counts a round.
+    public var countsRounds: Bool
+    /// For Time main block: the clock shows elapsed time instead of time left.
+    public var countsUp: Bool
+    /// For Time with no cap: `duration` is only a safety limit, so totals and countdown cues don't apply.
+    public var openEnded: Bool
 
-    public init(phase: Phase, duration: Int, label: String? = nil, name: String = "", detail: String = "") {
+    public init(phase: Phase, duration: Int, label: String? = nil, name: String = "", detail: String = "",
+                countsRounds: Bool = false, countsUp: Bool = false, openEnded: Bool = false) {
         self.phase = phase
         self.duration = duration
         self.label = (label?.isEmpty == false ? label! : phase.title)
         self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         self.detail = detail
+        self.countsRounds = countsRounds
+        self.countsUp = countsUp
+        self.openEnded = openEnded
     }
 }
 
@@ -321,6 +360,13 @@ extension WorkoutSpec {
         case .emom:
             let n = max(1, rounds)
             for r in 1...n { add(.work, work, detail: "Round \(r) of \(n)") }
+        case .amrap:
+            out.append(Segment(phase: .work, duration: max(1, work), label: "AMRAP", countsRounds: true))
+        case .forTime:
+            let open = timeCap <= 0
+            out.append(Segment(phase: .work, duration: open ? WorkoutSpec.openEndedLimit : timeCap, label: "For time",
+                               detail: open ? "" : "\(formatClock(timeCap)) cap",
+                               countsRounds: true, countsUp: true, openEnded: open))
         case .repeaters:
             let ns = max(1, sets), nr = max(1, reps)
             for s in 1...ns {

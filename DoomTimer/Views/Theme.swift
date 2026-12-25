@@ -51,6 +51,9 @@ struct SegmentTimeline: View {
 }
 
 extension WorkoutSpec {
+    /// Total length for lists and the editor; an uncapped For Time has none.
+    var totalLabel: String { isOpenEnded ? "No cap" : formatClock(totalSeconds) }
+
     /// One-line description for lists, e.g. "Repeaters · 3×6 · 7s/3s".
     var summary: String {
         let s = self
@@ -62,6 +65,8 @@ extension WorkoutSpec {
         case .interval: return "Interval · \(s.rounds) rounds · \(formatClock(s.work))/\(formatClock(s.rest))"
         case .tabata: return "Tabata · \(s.rounds) rounds · \(s.work)s/\(s.rest)s"
         case .emom: return "EMOM · \(s.rounds) × \(formatClock(s.work))"
+        case .amrap: return "AMRAP · \(formatClock(s.work))"
+        case .forTime: return s.timeCap > 0 ? "For time · \(formatClock(s.timeCap)) cap" : "For time · no cap"
         case .countdown: return "Countdown"
         case .custom: return "Custom · \(s.steps.count) steps\(s.repeatCount > 1 ? " × \(s.repeatCount)" : "")"
         }

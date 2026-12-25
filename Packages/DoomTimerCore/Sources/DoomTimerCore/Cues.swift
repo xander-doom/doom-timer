@@ -32,8 +32,10 @@ public struct CueOptions: Sendable {
 public func planCues(for segment: Segment, next: Phase?, options: CueOptions) -> [Cue] {
     let d = Double(segment.duration)
     var cues: [Cue] = []
+    // Uncapped For Time: the duration is only a safety limit, so there's nothing to count down to.
+    if segment.openEnded { return [Cue(atRemaining: 0, kind: .transition(next: next))] }
     var halfwayAt: Double?
-    if options.halfwayCue && segment.phase == .work && segment.duration >= 12 {
+    if options.halfwayCue && segment.phase == .work && !segment.countsUp && segment.duration >= 12 {
         halfwayAt = (d / 2).rounded(.down)
         cues.append(Cue(atRemaining: halfwayAt!, kind: .halfway))
     }

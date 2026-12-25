@@ -11,6 +11,9 @@ struct TimerListView: View {
     @State private var creating = false
     @State private var showSettings = false
     @State private var showHistory = false
+    /// An AMRAP / For Time timer waiting on the one-time "tap to count rounds" explanation.
+    @State private var roundTimerIntro: SavedTimer?
+    @AppStorage("seenRoundTimerIntro") private var seenRoundTimerIntro = false
     @Environment(\.horizontalSizeClass) private var hSize
     @Query(sort: \WorkoutLog.completedAt, order: .reverse) private var logs: [WorkoutLog]
 
@@ -48,6 +51,17 @@ struct TimerListView: View {
             .sheet(isPresented: $creating) { TimerEditorView(existing: nil).presentationSizing(.page) }
             .sheet(item: $editing) { TimerEditorView(existing: $0).presentationSizing(.page) }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .alert("Tap to count rounds", isPresented: Binding(get: { roundTimerIntro != nil },
+                                                                set: { if !$0 { roundTimerIntro = nil } })) {
+                Button("Start") {
+                    seenRoundTimerIntro = true
+                    if let t = roundTimerIntro { start(t) }
+                    roundTimerIntro = nil
+                }
+                Button("Cancel", role: .cancel) { roundTimerIntro = nil }
+            } message: {
+                Text("In AMRAP and For Time, tap anywhere on the screen each time you finish a round. Pause with the button in the top corner, and tap Undo if you count one by mistake. For Time also has a Finish button for when you're done.")
+            }
             .sheet(isPresented: $showHistory) { HistoryView().presentationSizing(.page) }
             #if DEBUG
             .task { debugAutostart() }
@@ -126,6 +140,11 @@ struct TimerListView: View {
     }
 
     private func start(_ timer: SavedTimer) {
+        // The first AMRAP / For Time explains the different tap behavior before the clock starts.
+        if timer.spec.kind.countsRounds && !seenRoundTimerIntro {
+            roundTimerIntro = timer
+            return
+        }
         engine.start(name: timer.name, spec: timer.spec, sound: timer.sound)
         moveToTop(timer)
     }
@@ -174,12 +193,27 @@ struct TimerListView: View {
             editing = timers[n]
             return
         }
+        if let i = args.firstIndex(of: "-autointro"), i + 1 < args.count, let n = Int(args[i + 1]), n < timers.count {
+            seenRoundTimerIntro = false
+            start(timers[n])
+            return
+        }
         guard let i = args.firstIndex(of: "-autostart"), i + 1 < args.count, let n = Int(args[i + 1]), n < timers.count else { return }
         let t = timers[n]
         let sound = args.firstIndex(of: "-sound").flatMap { $0 + 1 < args.count ? SoundMode(rawValue: args[$0 + 1]) : nil } ?? .muted
         engine.start(name: t.name, spec: t.spec, sound: sound)
         if let skip = args.firstIndex(of: "-autoskip"), skip + 1 < args.count, let k = Int(args[skip + 1]) {
             for _ in 0..<k { engine.skip(1) }
+        }
+        if let r = args.firstIndex(of: "-autorounds"), r + 1 < args.count, let k = Int(args[r + 1]) {
+            for j in 0..<k {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 + Double(j) * 0.5) { engine.addRound() }
+            }
+        }
+        if args.contains("-autofinish") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                if engine.snapshot(at: Date())?.segment.countsUp == true { engine.finishBlock() } else { engine.skip(1) }
+            }
         }
         if args.contains("-autopause") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { engine.pause() }
@@ -261,7 +295,7 @@ private struct TimerRow: View {
                     Text(spec.summary).font(.footnote).foregroundStyle(PhasePalette.muted)
                 }
                 Spacer()
-                Text(formatClock(spec.totalSeconds))
+                Text(spec.totalLabel)
                     .font(.system(size: 20, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.white)

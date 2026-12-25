@@ -20,6 +20,10 @@ struct TimerActivityAttributes: ActivityAttributes {
         var segmentIndex: Int
         var segmentCount: Int
         var isFinished: Bool
+        /// For Time: the countdown text and progress run upward (pausedRemaining then holds elapsed seconds).
+        var countsUp: Bool? = nil
+        /// AMRAP / For Time block: rounds counted so far, shown instead of the total time left.
+        var rounds: Int? = nil
     }
 
     var workoutName: String

@@ -207,4 +207,53 @@ final class CueTests: XCTestCase {
         XCTAssertNil(Milestone.after(completedWorkouts: 0))
         XCTAssertNil(Milestone.after(completedWorkouts: 5))
     }
+
+    func testAmrap() {
+        let spec = WorkoutSpec.defaults(for: .amrap)
+        let segs = spec.compile()
+        XCTAssertEqual(segs.map(\.phase), [.warmup, .work])
+        XCTAssertEqual(segs[1].duration, 720)
+        XCTAssertEqual(segs[1].label, "AMRAP")
+        XCTAssertTrue(segs[1].countsRounds)
+        XCTAssertFalse(segs[1].countsUp)
+        XCTAssertFalse(segs[0].countsRounds, "warm-up doesn't count rounds")
+        XCTAssertEqual(TimerKind.amrap.fields, [.warmup, .work, .cooldown])
+        XCTAssertEqual(WorkoutField.work.title(for: .amrap), "Time")
+    }
+
+    func testForTime() {
+        var spec = WorkoutSpec.defaults(for: .forTime)
+        XCTAssertEqual(spec.timeCap, 900)
+        var main = spec.compile()[1]
+        XCTAssertEqual(main.duration, 900)
+        XCTAssertTrue(main.countsUp && main.countsRounds && !main.openEnded)
+        XCTAssertEqual(main.detail, "15:00 cap")
+        XCTAssertFalse(spec.isOpenEnded)
+        // No halfway cue when counting up, but the 15s and 3-2-1 before the cap stay.
+        let capped = planCues(for: main, next: nil, options: CueOptions(fifteenSecondCue: true, halfwayCue: true))
+        XCTAssertFalse(capped.contains { $0.kind == .halfway })
+        XCTAssertTrue(capped.contains { $0.kind == .fifteenSeconds })
+        // A cap of 0 means no cap: an open-ended block with no countdown cues.
+        spec.set(.timeCap, 0)
+        XCTAssertEqual(spec.timeCap, 0)
+        main = spec.compile()[1]
+        XCTAssertTrue(main.openEnded)
+        XCTAssertEqual(main.duration, WorkoutSpec.openEndedLimit)
+        XCTAssertTrue(spec.isOpenEnded)
+        let open = planCues(for: main, next: nil, options: CueOptions(fifteenSecondCue: true, halfwayCue: true))
+        XCTAssertEqual(open.map(\.kind), [.transition(next: nil)])
+    }
+
+    func testRoundSplitsAndConversions() {
+        XCTAssertEqual(roundSplits([95, 190.4, 300]), [95, 95, 110])
+        XCTAssertEqual(roundSplits([]), [])
+        // Switching to AMRAP or For Time doesn't drag interval work/rest along.
+        var i = WorkoutSpec.defaults(for: .interval)
+        i.work = 45
+        XCTAssertEqual(i.converted(to: .amrap).work, 720)
+        XCTAssertEqual(WorkoutSpec.defaults(for: .tabata).converted(to: .interval).work, 20)
+        // Older saved specs without a time cap decode with the default.
+        let old = #"{"kind":"interval","warmup":0,"work":40,"rest":20,"reps":6,"sets":3,"setBreak":3,"rounds":8,"cooldown":0,"steps":[],"repeatCount":1,"version":3}"#
+        XCTAssertEqual(try JSONDecoder().decode(WorkoutSpec.self, from: Data(old.utf8)).timeCap, 900)
+    }
 }

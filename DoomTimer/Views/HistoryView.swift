@@ -62,7 +62,7 @@ private struct LogRow: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(log.timerName).font(.headline).foregroundStyle(.white)
                 Spacer()
-                Text(formatClock(log.activeSeconds)).monospacedDigit().foregroundStyle(.white)
+                Text(log.shortResult ?? formatClock(log.activeSeconds)).monospacedDigit().foregroundStyle(.white)
             }
             Text(log.completedAt.formatted(date: .omitted, time: .shortened))
                 .font(.footnote).foregroundStyle(PhasePalette.muted)
@@ -94,6 +94,19 @@ struct LogDetailView: View {
                     SegmentTimeline(segments: log.spec.compile(), height: 5, spacing: 2)
                 }
                 .padding(.vertical, 2)
+            }
+
+            if log.rounds != nil {
+                Section("Result") {
+                    LabeledContent("Result", value: log.resultText ?? "")
+                    if log.resultSeconds == nil || log.capped {
+                        Stepper("Extra reps: \(log.extraReps)", value: $log.extraReps, in: 0...999)
+                    }
+                    ForEach(Array(log.roundSplits.enumerated()), id: \.offset) { i, split in
+                        LabeledContent("Round \(i + 1)", value: formatClock(split))
+                            .monospacedDigit()
+                    }
+                }
             }
 
             Section("Notes") {

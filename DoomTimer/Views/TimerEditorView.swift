@@ -217,7 +217,7 @@ struct TimerEditorView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text(formatClock(spec.totalSeconds))
+                Text(spec.totalLabel)
                     .font(.system(size: 22, weight: .bold))
                     .monospacedDigit()
             }

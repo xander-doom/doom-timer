@@ -14,11 +14,14 @@ final class TimerEngine {
         var next: Segment?
         var remaining: Double
         var totalRemaining: Double
-        /// 1 = full, 0 = empty.
+        /// 1 = full, 0 = empty. For count-up blocks: how much of the cap has been used (or of the current minute,
+        /// with no cap).
         var fraction: Double
         var finished: Bool
 
-        var displaySeconds: Int { Int(remaining.rounded(.up)) }
+        var elapsed: Double { Double(segment.duration) - remaining }
+        /// Whole seconds to show: time left, or for For Time, time elapsed.
+        var displaySeconds: Int { segment.countsUp ? Int(elapsed.rounded(.down)) : Int(remaining.rounded(.up)) }
     }
 
     private(set) var isActive = false
@@ -31,6 +34,14 @@ final class TimerEngine {
     /// What the finish screen should ask for (a rating or a tip), based on how many workouts are done.
     private(set) var milestone: Milestone?
     private(set) var completedCount = 0
+    /// AMRAP / For Time: true while running one of these (taps count rounds instead of pausing).
+    private(set) var countsRounds = false
+    /// Seconds into the AMRAP / For Time block at which each round was tapped.
+    private(set) var roundTaps: [Double] = []
+    @ObservationIgnored private var lastRoundTap: Date?
+    /// For Time: seconds into the block when Finish was tapped (nil until then, or if the cap ran out).
+    @ObservationIgnored private var forTimeResult: Int?
+    @ObservationIgnored private let roundHaptic = UIImpactFeedbackGenerator(style: .heavy)
 
     /// Where completed workouts are logged. Set by the app at launch.
     @ObservationIgnored var logContext: ModelContext?
@@ -61,6 +72,10 @@ final class TimerEngine {
         if let sound { settings.sound = sound }
         workoutName = name
         self.spec = spec
+        countsRounds = spec.kind.countsRounds
+        roundTaps = []
+        lastRoundTap = nil
+        forTimeResult = nil
         startedAt = Date()
         pausedSince = nil
         pausedTotal = 0
@@ -99,6 +114,44 @@ final class TimerEngine {
         ticker = nil
         audio.stop()
         UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    // MARK: AMRAP / For Time
+
+    /// Count a round (a tap on the timer screen). Only during the main block, and not twice within 0.4s.
+    func addRound() {
+        guard isActive, !isPaused, !isFinished else { return }
+        let now = Date()
+        if let last = lastRoundTap, now.timeIntervalSince(last) < 0.4 { return }
+        let p = clock.position(at: tracker.elapsed(at: now))
+        let seg = segments[p.index]
+        guard seg.countsRounds, !p.finished else { return }
+        lastRoundTap = now
+        roundTaps.append(Double(seg.duration) - p.remaining)
+        roundHaptic.impactOccurred()
+        live.update(activityState(at: now))
+    }
+
+    func undoRound() {
+        guard isActive, !isFinished, !roundTaps.isEmpty else { return }
+        roundTaps.removeLast()
+        live.update(activityState(at: Date()))
+    }
+
+    /// For Time: stop the clock and record the result, then carry on to the cool-down (or finish).
+    func finishBlock() {
+        guard isActive, !isFinished else { return }
+        let p = clock.position(at: tracker.elapsed(at: Date()))
+        let seg = segments[p.index]
+        guard seg.countsUp else { return }
+        forTimeResult = Int((Double(seg.duration) - p.remaining).rounded())
+        skip(1)
+    }
+
+    /// True while the current segment is the round-counting block.
+    func isInRoundBlock(at date: Date = Date()) -> Bool {
+        guard isActive, !segments.isEmpty else { return false }
+        return segments[clock.position(at: tracker.elapsed(at: date)).index].countsRounds
     }
 
     /// A pause from the Live Activity's button. Unlike an in-app pause, the activity stays up (showing "Paused" and a
@@ -224,7 +277,11 @@ final class TimerEngine {
         let p = clock.position(at: tracker.elapsed(at: date))
         let seg = segments[p.index]
         let next = p.index + 1 < segments.count ? segments[p.index + 1] : nil
-        let frac = seg.duration > 0 ? p.remaining / Double(seg.duration) : 0
+        var frac = seg.duration > 0 ? p.remaining / Double(seg.duration) : 0
+        if seg.countsUp {
+            let elapsed = Double(seg.duration) - p.remaining
+            frac = seg.openEnded ? elapsed.truncatingRemainder(dividingBy: 60) / 60 : 1 - frac
+        }
         return Snapshot(index: p.index, segment: seg, next: next, remaining: p.remaining,
                         totalRemaining: p.totalRemaining, fraction: max(0, min(1, frac)), finished: p.finished || isFinished)
     }
@@ -313,6 +370,14 @@ final class TimerEngine {
         let active = now.timeIntervalSince(startedAt) - pausedTotal
         let log = WorkoutLog(timerName: workoutName, spec: spec, startedAt: startedAt, completedAt: now,
                              activeSeconds: max(0, Int(active.rounded())))
+        if spec.kind.countsRounds {
+            log.rounds = roundTaps.count
+            log.roundSplits = roundSplits(roundTaps)
+            if spec.kind == .forTime {
+                log.resultSeconds = forTimeResult ?? segments.first(where: \.countsUp)?.duration
+                log.capped = forTimeResult == nil
+            }
+        }
         logContext.insert(log)
         try? logContext.save()
         completedLog = log
@@ -330,6 +395,7 @@ final class TimerEngine {
         let p = clock.position(at: tracker.elapsed(at: now))
         let seg = segments[p.index]
         let next = p.index + 1 < segments.count ? segments[p.index + 1] : nil
+        let elapsed = Double(seg.duration) - p.remaining
         return TimerActivityAttributes.ContentState(
             phase: seg.phase.rawValue,
             label: seg.label,
@@ -339,11 +405,13 @@ final class TimerEngine {
             segmentEnd: now.addingTimeInterval(p.remaining),
             workoutEnd: now.addingTimeInterval(p.totalRemaining),
             isPaused: isPaused,
-            pausedRemaining: Int(p.remaining.rounded(.up)),
+            pausedRemaining: seg.countsUp ? Int(elapsed.rounded(.down)) : Int(p.remaining.rounded(.up)),
             pausedTotalRemaining: Int(p.totalRemaining.rounded(.up)),
-            pausedProgress: seg.duration > 0 ? p.remaining / Double(seg.duration) : 0,
+            pausedProgress: seg.duration > 0 ? (seg.countsUp ? elapsed : p.remaining) / Double(seg.duration) : 0,
             segmentIndex: p.index,
             segmentCount: segments.count,
-            isFinished: isFinished)
+            isFinished: isFinished,
+            countsUp: seg.countsUp,
+            rounds: seg.countsRounds ? roundTaps.count : nil)
     }
 }

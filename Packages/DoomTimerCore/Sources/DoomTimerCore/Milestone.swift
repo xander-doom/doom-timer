@@ -11,3 +11,12 @@ public enum Milestone: Equatable {
         return nil
     }
 }
+
+/// Turns the times rounds were tapped (seconds into the AMRAP / For Time block) into per-round split times.
+public func roundSplits(_ taps: [Double]) -> [Int] {
+    var last = 0.0
+    return taps.map { t in
+        defer { last = t }
+        return Int((t - last).rounded())
+    }
+}
