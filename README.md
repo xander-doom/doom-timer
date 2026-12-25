@@ -33,6 +33,7 @@ Core logic tests: `cd Packages/DoomTimerCore && swift test`.
 - `-autostart <n>` starts saved timer n (muted unless `-sound <mode>`); `-autoskip <k>` skips k segments; `-autopause` pauses after ~2s.
 - `-autoedit <n>` opens the editor for saved timer n; `-autocreate` opens a new one.
 - `-autosettings` opens Settings; `-autohistory` opens History.
+- `-autoduplicate <n>` duplicates saved timer n, as the long-press menu does.
 - `-supportlink` shows the Ko-fi row in Settings outside the US App Store.
 - `-fakelandscape` draws the app at landscape size turned sideways, so iPad landscape layouts can be screenshotted in the simulator (rotate the image afterwards).
 - `-lockpreview` (with `-autostart`) draws the Lock Screen Live Activity on a mock lock screen, for screenshots.

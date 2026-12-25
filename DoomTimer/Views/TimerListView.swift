@@ -145,6 +145,11 @@ struct TimerListView: View {
     /// Screenshot helper: `-autostart <index>` starts a saved timer, `-autopause` pauses it a moment later.
     private func debugAutostart() {
         let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-autoduplicate"), i + 1 < args.count, let n = Int(args[i + 1]), n < timers.count {
+            let t = timers[n]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { duplicate(t) }
+            return
+        }
         if args.contains("-autosettings") {
             showSettings = true
             return
@@ -194,9 +199,18 @@ struct TimerListView: View {
         try? context.save()
     }
 
+    /// Adds the copy directly below the original, so it appears where the user is looking.
     private func duplicate(_ t: SavedTimer) {
-        context.insert(SavedTimer(name: t.name + " copy", spec: t.spec, soundOverride: t.sound, sortIndex: SavedTimer.topSortIndex(in: context)))
-        try? context.save()
+        // Wait for the context menu to finish closing: list changes made while it animates out can be dropped.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            var items = timers
+            let copy = SavedTimer(name: t.name + " copy", spec: t.spec, soundOverride: t.sound)
+            context.insert(copy)
+            let i = items.firstIndex { $0.persistentModelID == t.persistentModelID } ?? -1
+            items.insert(copy, at: i + 1)
+            for (k, timer) in items.enumerated() { timer.sortIndex = k }
+            try? context.save()
+        }
     }
 
     private func move(from: IndexSet, to: Int) {
