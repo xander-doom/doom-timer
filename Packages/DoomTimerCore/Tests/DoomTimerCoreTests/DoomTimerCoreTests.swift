@@ -65,17 +65,51 @@ final class CompileTests: XCTestCase {
     }
 
     func testDoubleInterval() {
+        // Defaults: 10s warm-up, 3 sets of 3 reps; each rep is 10s side 1, 5s switch, 10s side 2.
         let spec = WorkoutSpec.defaults(for: .doubleInterval)
-        XCTAssertEqual(spec.setBreak, 5)
+        XCTAssertEqual(spec.switchTime, 5)
         let segs = spec.compile()
-        XCTAssertEqual(Array(segs.prefix(5).map(\.phase)), [.warmup, .work, .switchSides, .work, .rest])
+        XCTAssertEqual(Array(segs.prefix(6).map(\.phase)), [.warmup, .work, .switchSides, .work, .setBreak, .work])
         XCTAssertEqual(segs[0].duration, 10)
         XCTAssertEqual(segs[2].label, "Switch")
-        XCTAssertEqual(segs[3].detail, "Round 1 of 5 · Side 2")
+        XCTAssertEqual(segs[2].duration, 5)
+        XCTAssertEqual(segs[3].detail, "Set 1 of 3 · Rep 1 of 3 · Side 2")
+        XCTAssertEqual(segs[1].duration, 10)
+        XCTAssertEqual(segs[4].duration, 15)
+        // Per set: 3 reps × 3 segments + 2 set breaks = 11; plus a 2-minute rest between each of the 3 sets, plus warm-up.
+        XCTAssertEqual(segs.count, 1 + 3 * 11 + 2)
+        XCTAssertEqual(segs.filter { $0.phase == .rest }.map(\.duration), [120, 120])
         XCTAssertEqual(segs.last?.phase, .work, "no rest at the very end")
-        XCTAssertEqual(segs.count, 1 + 5 * 4 - 1)
-        XCTAssertEqual(WorkoutField.setBreak.title(for: .doubleInterval), "Switch")
-        XCTAssertEqual(WorkoutField.setBreak.phase(for: .doubleInterval), .switchSides)
+        XCTAssertEqual(WorkoutField.switchTime.title(for: .doubleInterval), "Switch")
+        XCTAssertEqual(WorkoutField.switchTime.phase, .switchSides)
+        XCTAssertEqual(WorkoutField.setBreak.title(for: .doubleInterval), "Set break")
+        // A single set leaves out "Set 1 of 1".
+        var one = spec
+        one.sets = 1
+        XCTAssertEqual(one.compile()[1].detail, "Rep 1 of 3 · Side 1")
+    }
+
+    func testOldDoubleIntervalSpecsAreMigrated() throws {
+        // v2: switch stored in setBreak, rest between rounds in rest, round count in rounds.
+        let old = #"{"kind":"doubleInterval","warmup":10,"work":30,"rest":45,"reps":6,"sets":3,"setBreak":5,"rounds":4,"cooldown":0,"steps":[],"repeatCount":1,"version":2}"#
+        let spec = try JSONDecoder().decode(WorkoutSpec.self, from: Data(old.utf8))
+        XCTAssertEqual(spec.switchTime, 5)
+        XCTAssertEqual(spec.setBreak, 45)
+        XCTAssertEqual(spec.reps, 4)
+        XCTAssertEqual(spec.sets, 1)
+        // Same timeline as before: warm-up, then 4 × (side 1, switch, side 2) with 45s between them.
+        let segs = spec.compile()
+        XCTAssertEqual(segs.count, 1 + 4 * 3 + 3)
+        XCTAssertEqual(spec.totalSeconds, 10 + 4 * (30 + 5 + 30) + 3 * 45)
+        let again = try JSONDecoder().decode(WorkoutSpec.self, from: JSONEncoder().encode(spec))
+        XCTAssertEqual(again, spec)
+    }
+
+    func testRepeatersAndDoubleIntervalShareSetStructure() {
+        var r = WorkoutSpec.defaults(for: .repeaters)
+        r.reps = 5; r.sets = 4; r.setBreak = 12
+        let d = r.converted(to: .doubleInterval)
+        XCTAssertEqual([d.reps, d.sets, d.setBreak], [5, 4, 12])
     }
 
     func testOldRepeatersSpecsAreMigrated() throws {

@@ -135,7 +135,7 @@ struct TimerEditorView: View {
         } label: {
             HStack(spacing: 12) {
                 Circle()
-                    .fill(field.phase(for: spec.kind)?.color ?? .clear)
+                    .fill(field.phase?.color ?? .clear)
                     .frame(width: 10, height: 10)
                 Text(field.title(for: spec.kind)).foregroundStyle(.white)
                 Spacer()
@@ -258,7 +258,7 @@ struct ValuePickerSheet: View {
         if field.isCount {
             CountPickerSheet(title: field.title(for: kind), value: value, range: 1...99, suffix: nil, onDone: onDone)
         } else {
-            DurationPickerSheet(title: field.title(for: kind), phase: field.phase(for: kind), value: value,
+            DurationPickerSheet(title: field.title(for: kind), phase: field.phase, value: value,
                                 allowsZero: field.isOptional, onDone: onDone)
         }
     }

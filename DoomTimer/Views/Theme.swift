@@ -56,7 +56,9 @@ extension WorkoutSpec {
         let s = self
         switch s.kind {
         case .repeaters: return "Repeaters · \(s.sets)×\(s.reps) · \(s.work)s/\(s.setBreak)s"
-        case .doubleInterval: return "Double interval · \(s.rounds) rounds · 2×\(formatClock(s.work))/\(formatClock(s.rest))"
+        case .doubleInterval:
+            let reps = s.sets > 1 ? "\(s.sets)×\(s.reps)" : "\(s.reps) reps"
+            return "Double interval · \(reps) · 2×\(formatClock(s.work))"
         case .interval: return "Interval · \(s.rounds) rounds · \(formatClock(s.work))/\(formatClock(s.rest))"
         case .tabata: return "Tabata · \(s.rounds) rounds · \(s.work)s/\(s.rest)s"
         case .emom: return "EMOM · \(s.rounds) × \(formatClock(s.work))"

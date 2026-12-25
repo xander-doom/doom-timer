@@ -272,7 +272,7 @@ enum DemoData {
             // name, days ago, hour, minutes active, notes
             ("Repeaters 7/3", 0, 7, 14, "20mm edge, +5 kg. Strong through set 2, grip faded on the last two reps."),
             ("HIIT 40/20", 1, 18, 13, "Burpees and kettlebell swings, 16 kg. Kept the pace up all the way."),
-            ("Each side 30s", 2, 7, 7, "Single-leg RDLs with 12 kg, then side planks."),
+            ("Each side 10s", 2, 7, 10, "Single-leg RDLs with 12 kg, then side planks."),
             ("Run 1:00/1:30", 3, 6, 29, "Track. 1:00 hard efforts at about 5K pace."),
             ("Circuit", 5, 12, 15, ""),
         ]

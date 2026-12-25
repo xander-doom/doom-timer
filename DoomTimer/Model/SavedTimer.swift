@@ -60,7 +60,7 @@ enum Presets {
                 CustomStep(phase: .work, duration: 45, label: "Plank"),
                 CustomStep(phase: .rest, duration: 60),
             ], repeatCount: 3)),
-            ("Each side 30s", WorkoutSpec(kind: .doubleInterval, warmup: 10, work: 30, rest: 45, setBreak: 5, rounds: 4)),
+            ("Each side 10s", WorkoutSpec.defaults(for: .doubleInterval)),
             ("Run 1:00/1:30", WorkoutSpec(kind: .interval, warmup: 10, work: 60, rest: 90, rounds: 8, cooldown: 300)),
             ("Repeaters 7/3", WorkoutSpec(kind: .repeaters, warmup: 10, work: 7, rest: 180, reps: 6, sets: 3, setBreak: 3)),
             ("Plank 1:00", WorkoutSpec(kind: .countdown, work: 60)),
